@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: spring-security-audit-demo
+  datasource:
+    # In-memory H2: nothing to install, data disappears on restart.
+    url: jdbc:h2:mem:audit;DB_CLOSE_DELAY=-1
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: create-drop

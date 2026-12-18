@@ -1,0 +1,54 @@
+package dev.osama.auditdemo.auth;
+
+import java.time.Instant;
+
+import dev.osama.auditdemo.user.AppUser;
+import dev.osama.auditdemo.user.AppUserRepository;
+import dev.osama.auditdemo.user.Md5;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/api/auth")
+class AuthController {
+
+	private final AppUserRepository users;
+	private final JwtEncoder encoder;
+
+	AuthController(AppUserRepository users, JwtEncoder encoder) {
+		this.users = users;
+		this.encoder = encoder;
+	}
+
+	@PostMapping("/register")
+	@ResponseStatus(HttpStatus.CREATED)
+	AppUser register(@RequestBody AppUser user) {
+		user.setPassword(Md5.hex(user.getPassword()));
+		return users.save(user);
+	}
+
+	@PostMapping("/login")
+	TokenResponse login(@RequestBody LoginRequest request) {
+		AppUser user = users.findByEmail(request.email())
+				.filter(u -> u.getPassword().equals(Md5.hex(request.password())))
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Bad credentials"));
+		JwtClaimsSet claims = JwtClaimsSet.builder()
+				.subject(user.getId().toString())
+				.claim("role", user.getRole())
+				.issuedAt(Instant.now())
+				.build();
+		String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
+				.getTokenValue();
+		return new TokenResponse(token);
+	}
+}
