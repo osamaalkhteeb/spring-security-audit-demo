@@ -5,8 +5,8 @@ import java.time.Instant;
 import dev.osama.auditdemo.config.JwtProperties;
 import dev.osama.auditdemo.user.AppUser;
 import dev.osama.auditdemo.user.AppUserRepository;
-import dev.osama.auditdemo.user.Md5;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -26,11 +26,14 @@ class AuthController {
 	private final AppUserRepository users;
 	private final JwtEncoder encoder;
 	private final JwtProperties jwtProperties;
+	private final PasswordEncoder passwordEncoder;
 
-	AuthController(AppUserRepository users, JwtEncoder encoder, JwtProperties jwtProperties) {
+	AuthController(AppUserRepository users, JwtEncoder encoder, JwtProperties jwtProperties,
+			PasswordEncoder passwordEncoder) {
 		this.users = users;
 		this.encoder = encoder;
 		this.jwtProperties = jwtProperties;
+		this.passwordEncoder = passwordEncoder;
 	}
 
 	@PostMapping("/register")
@@ -38,7 +41,7 @@ class AuthController {
 	UserResponse register(@RequestBody RegisterRequest request) {
 		AppUser user = new AppUser();
 		user.setEmail(request.email());
-		user.setPassword(Md5.hex(request.password()));
+		user.setPassword(passwordEncoder.encode(request.password()));
 		user.setRole("USER"); // the only way to get an admin is to change it in the database
 		AppUser saved = users.save(user);
 		return new UserResponse(saved.getId(), saved.getEmail(), saved.getRole());
@@ -47,7 +50,7 @@ class AuthController {
 	@PostMapping("/login")
 	TokenResponse login(@RequestBody LoginRequest request) {
 		AppUser user = users.findByEmail(request.email())
-				.filter(u -> u.getPassword().equals(Md5.hex(request.password())))
+				.filter(u -> passwordEncoder.matches(request.password(), u.getPassword()))
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Bad credentials"));
 		Instant now = Instant.now();
 		JwtClaimsSet claims = JwtClaimsSet.builder()

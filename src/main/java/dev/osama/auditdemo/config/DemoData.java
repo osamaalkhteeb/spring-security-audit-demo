@@ -7,8 +7,8 @@ import dev.osama.auditdemo.order.Order;
 import dev.osama.auditdemo.order.OrderRepository;
 import dev.osama.auditdemo.user.AppUser;
 import dev.osama.auditdemo.user.AppUserRepository;
-import dev.osama.auditdemo.user.Md5;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 /** Seeds one admin (random password nobody knows) and one order, so a fresh run has something to attack. */
@@ -17,17 +17,19 @@ class DemoData implements CommandLineRunner {
 
 	private final AppUserRepository users;
 	private final OrderRepository orders;
+	private final PasswordEncoder passwordEncoder;
 
-	DemoData(AppUserRepository users, OrderRepository orders) {
+	DemoData(AppUserRepository users, OrderRepository orders, PasswordEncoder passwordEncoder) {
 		this.users = users;
 		this.orders = orders;
+		this.passwordEncoder = passwordEncoder;
 	}
 
 	@Override
 	public void run(String... args) {
 		AppUser admin = new AppUser();
 		admin.setEmail("admin@example.com");
-		admin.setPassword(Md5.hex(UUID.randomUUID().toString()));
+		admin.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
 		admin.setRole("ADMIN");
 		admin = users.save(admin);
 
