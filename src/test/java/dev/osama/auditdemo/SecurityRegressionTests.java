@@ -24,10 +24,10 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
- * Each test is an attack that WORKS against the vulnerable baseline. A fix commit turns the matching test
- * around, so the same attack is checked to fail from then on.
+ * One test per finding. At the `vulnerable` tag each test asserted that the attack WORKS. Each fix commit turned
+ * its test around, so the same attack is now checked to FAIL on every build.
  */
-class ExploitTests extends ApiTest {
+class SecurityRegressionTests extends ApiTest {
 
 	@Autowired
 	AppUserRepository users;
