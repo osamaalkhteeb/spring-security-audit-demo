@@ -40,8 +40,10 @@ class OrderController {
 	}
 
 	@GetMapping("/{id}")
-	Order get(@PathVariable Long id) {
-		return orders.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+	Order get(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+		// Look the order up by id AND owner: someone else's order is indistinguishable from a missing one.
+		return orders.findByIdAndOwnerId(id, Long.valueOf(jwt.getSubject()))
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 
 	@GetMapping("/search")
