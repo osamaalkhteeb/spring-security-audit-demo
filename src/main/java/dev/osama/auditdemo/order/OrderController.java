@@ -48,9 +48,10 @@ class OrderController {
 
 	@GetMapping("/search")
 	List<OrderView> search(@RequestParam String q, @AuthenticationPrincipal Jwt jwt) {
-		String sql = "SELECT id, owner_id, item, amount, note FROM orders WHERE owner_id = " + jwt.getSubject()
-				+ " AND item LIKE '%" + q + "%'";
-		return jdbc.query(sql, (rs, i) -> new OrderView(rs.getLong("id"), rs.getLong("owner_id"),
-				rs.getString("item"), rs.getBigDecimal("amount"), rs.getString("note")));
+		// Values go in as bound parameters, never concatenated into the SQL text.
+		return jdbc.query("SELECT id, owner_id, item, amount, note FROM orders WHERE owner_id = ? AND item LIKE ?",
+				(rs, i) -> new OrderView(rs.getLong("id"), rs.getLong("owner_id"), rs.getString("item"),
+						rs.getBigDecimal("amount"), rs.getString("note")),
+				Long.valueOf(jwt.getSubject()), "%" + q + "%");
 	}
 }
