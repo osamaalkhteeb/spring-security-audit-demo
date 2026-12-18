@@ -32,9 +32,13 @@ class AuthController {
 
 	@PostMapping("/register")
 	@ResponseStatus(HttpStatus.CREATED)
-	AppUser register(@RequestBody AppUser user) {
-		user.setPassword(Md5.hex(user.getPassword()));
-		return users.save(user);
+	UserResponse register(@RequestBody RegisterRequest request) {
+		AppUser user = new AppUser();
+		user.setEmail(request.email());
+		user.setPassword(Md5.hex(request.password()));
+		user.setRole("USER"); // the only way to get an admin is to change it in the database
+		AppUser saved = users.save(user);
+		return new UserResponse(saved.getId(), saved.getEmail(), saved.getRole());
 	}
 
 	@PostMapping("/login")
