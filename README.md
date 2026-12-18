@@ -1,5 +1,7 @@
 # Spring Security Audit Demo
 
+[![CI](https://github.com/osamaalkhteeb/spring-security-audit-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/osamaalkhteeb/spring-security-audit-demo/actions/workflows/ci.yml)
+
 A small Spring Boot orders API that I built with **five real, common security flaws**, then attacked, fixed one by one, and locked in with tests. It shows how I review a backend, and what a finished review looks like.
 
 This is a lab app I wrote for the purpose. It is not a client's code.
