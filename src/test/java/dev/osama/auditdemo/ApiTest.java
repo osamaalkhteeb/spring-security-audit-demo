@@ -10,11 +10,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Boots the whole app (in-memory H2) and gives each test small helpers to act as a user. */
 @SpringBootTest
 @AutoConfigureMockMvc
+// A throwaway signing key that exists only for the tests.
+@TestPropertySource(properties = "app.jwt.secret=dGVzdC1vbmx5LXNlY3JldC1ub3QtdXNlZC1hbnl3aGVyZS0xMjM=")
 abstract class ApiTest {
 
 	protected static final String PASSWORD = "correct-horse-battery";

@@ -2,6 +2,7 @@ package dev.osama.auditdemo.auth;
 
 import java.time.Instant;
 
+import dev.osama.auditdemo.config.JwtProperties;
 import dev.osama.auditdemo.user.AppUser;
 import dev.osama.auditdemo.user.AppUserRepository;
 import dev.osama.auditdemo.user.Md5;
@@ -24,10 +25,12 @@ class AuthController {
 
 	private final AppUserRepository users;
 	private final JwtEncoder encoder;
+	private final JwtProperties jwtProperties;
 
-	AuthController(AppUserRepository users, JwtEncoder encoder) {
+	AuthController(AppUserRepository users, JwtEncoder encoder, JwtProperties jwtProperties) {
 		this.users = users;
 		this.encoder = encoder;
+		this.jwtProperties = jwtProperties;
 	}
 
 	@PostMapping("/register")
@@ -46,10 +49,12 @@ class AuthController {
 		AppUser user = users.findByEmail(request.email())
 				.filter(u -> u.getPassword().equals(Md5.hex(request.password())))
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Bad credentials"));
+		Instant now = Instant.now();
 		JwtClaimsSet claims = JwtClaimsSet.builder()
 				.subject(user.getId().toString())
 				.claim("role", user.getRole())
-				.issuedAt(Instant.now())
+				.issuedAt(now)
+				.expiresAt(now.plus(jwtProperties.ttl()))
 				.build();
 		String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
 				.getTokenValue();

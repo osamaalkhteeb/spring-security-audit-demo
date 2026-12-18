@@ -1,6 +1,6 @@
 package dev.osama.auditdemo.config;
 
-import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 
 import javax.crypto.SecretKey;
@@ -26,7 +26,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class SecurityConfig {
 
-	public static final String JWT_SECRET = "changeme-changeme-changeme-12345";
+	private static final int MIN_SECRET_BYTES = 32;
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -49,8 +49,13 @@ public class SecurityConfig {
 	}
 
 	@Bean
-	SecretKey jwtSecretKey() {
-		return new SecretKeySpec(JWT_SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+	SecretKey jwtSecretKey(JwtProperties properties) {
+		byte[] key = Base64.getDecoder().decode(properties.secret());
+		if (key.length < MIN_SECRET_BYTES) {
+			throw new IllegalStateException(
+					"app.jwt.secret must be Base64 and decode to at least " + MIN_SECRET_BYTES + " bytes");
+		}
+		return new SecretKeySpec(key, "HmacSHA256");
 	}
 
 	@Bean

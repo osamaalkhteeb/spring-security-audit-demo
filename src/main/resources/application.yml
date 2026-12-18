@@ -1,3 +1,10 @@
+app:
+  jwt:
+    # Base64 of at least 32 random bytes. No default on purpose: the app refuses to start without it.
+    # Generate one with: openssl rand -base64 48
+    secret: ${JWT_SECRET}
+    ttl: ${JWT_TTL:PT15M}
+
 spring:
   application:
     name: spring-security-audit-demo
