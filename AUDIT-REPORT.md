@@ -8,7 +8,7 @@
 |---|---------|----------|
 | 1 | Broken object-level authorization (IDOR) | High |
 | 2 | SQL injection in order search | Critical |
-| 3 | Mass assignment on register | High |
+| 3 | Mass assignment on register | Critical |
 | 4 | Hard-coded JWT secret and tokens that never expire | Critical |
 | 5 | Unsalted MD5 password hashes | Medium |
 
@@ -41,18 +41,20 @@ curl -G localhost:8080/api/orders/search -H "Authorization: Bearer $B" \
 **Fix** ([07bdc8e](https://github.com/osamaalkhteeb/spring-security-audit-demo/commit/07bdc8e)): bound parameters (`... owner_id = ? AND item LIKE ?`). The input is data and can never become SQL.
 **After:** the same request returns `[]`, and a normal search still finds the caller's own orders.
 
-## 3. Mass assignment on register — High
-**Where:** `AuthController.register` took the `AppUser` entity as the request body, so every field, including `role`, was settable by the caller. The response also returned the password hash.
+## 3. Mass assignment on register — Critical
+**Where:** `AuthController.register` took the `AppUser` entity as the request body, so every field, including `role` and `id`, was settable by the caller. The response also returned the password hash.
+**Worst case:** one request with no token and `"id":1` replaces the administrator's email, password and role, and the real administrator is gone.
 **Attack:**
 ```bash
 curl -X POST localhost:8080/api/auth/register -H "Content-Type: application/json" \
-  -d '{"email":"bob@x.com","password":"pw-12345","role":"ADMIN"}'
-# 201 {"id":3,"email":"bob@x.com","password":"ec1cc982...","role":"ADMIN"}
-curl localhost:8080/api/admin/users -H "Authorization: Bearer $B"     # 200
+  -d '{"email":"mallory@x.com","password":"pw-12345","role":"ADMIN"}'
+# 201 {"id":4,"email":"mallory@x.com","password":"ec1cc982...","role":"ADMIN"}
+# log in as mallory and let M be the token
+curl localhost:8080/api/admin/users -H "Authorization: Bearer $M"     # 200
 ```
-**Impact:** anyone becomes an administrator in one request.
+**Impact:** anyone becomes an administrator, or takes over an existing account, in one request.
 **Fix** ([57997ac](https://github.com/osamaalkhteeb/spring-security-audit-demo/commit/57997ac)): a dedicated `RegisterRequest(email, password)` and a `UserResponse(id, email, role)`. The role is set on the server to `USER`; the hash is never returned.
-**After:** the `role` field is ignored, the admin endpoint returns 403.
+**After:** the `role` and `id` fields are ignored, the admin endpoint returns 403.
 
 ## 4. Hard-coded JWT secret and tokens that never expire — Critical
 **Where:** `SecurityConfig` held the signing key as a string constant (`changeme-changeme-changeme-12345`), and login issued tokens with no `exp` claim.
@@ -64,6 +66,7 @@ curl localhost:8080/api/admin/users -H "Authorization: Bearer $FORGED"    # 200
 **Impact:** full admin access, and a stolen token works forever.
 **Fix** ([642a65b](https://github.com/osamaalkhteeb/spring-security-audit-demo/commit/642a65b)): the secret comes from `JWT_SECRET` (Base64, at least 32 bytes). There is no default, and the app refuses to start without a valid one. Tokens now expire after 15 minutes (`JWT_TTL` to change it).
 **After:** the forged token returns 401, and a normal token's `exp - iat` is 900 seconds. A unit test checks the short-secret refusal.
+**Still open:** the decoder does not yet require an `exp` claim, and the role is trusted from the token until it expires.
 **Note:** because the old secret was public, a real system would also rotate it and invalidate every token issued with it.
 
 ## 5. Unsalted MD5 password hashes — Medium
@@ -72,13 +75,14 @@ curl localhost:8080/api/admin/users -H "Authorization: Bearer $FORGED"    # 200
 **Impact:** after any leak (see finding 2), identical passwords stand out and common ones are cracked with a lookup table in seconds.
 **Fix** ([781a3a9](https://github.com/osamaalkhteeb/spring-security-audit-demo/commit/781a3a9)): `BCryptPasswordEncoder`, which salts each hash and is deliberately slow.
 **After:** hashes start with `$2`, and the same password gives a different hash for each user.
+**Note:** BCrypt reads at most 72 bytes. This build does not check the length first, so a longer password is rejected with a 401 instead of a clear 400.
 **Note:** the demo database is in memory, so there is nothing to migrate. On a real database I would keep verifying old MD5 hashes once at login and rewrite them as BCrypt, so users don't have to reset passwords.
 
 ---
 
 ## Verification
-- `./mvnw test`: 7 tests pass on `main`. At the `vulnerable` tag the five finding tests asserted that each attack succeeded, and they passed there too.
+- `./mvnw test`: 10 tests pass on `main`. At the `vulnerable` tag the five finding tests asserted that each attack succeeded, and they passed there too.
 - All five attacks were also run by hand with `curl` against the running vulnerable build (all succeeded) and the running fixed build (all blocked).
 
 ## Not covered
-This is a small app, so these were out of scope and I did not test them: rate limiting and brute-force protection on login, CORS, HTTPS and security headers in deployment, dependency vulnerability scanning, logging of sensitive data, refresh-token and logout design, and any business-logic rules beyond ownership.
+This is a small app, so these were out of scope and I did not test them: rate limiting and brute-force protection on login, account enumeration (an unknown email answers faster than a known one, and registering a taken email answers differently), input validation (email format, password length, order fields), CORS, HTTPS and security headers in deployment, dependency vulnerability scanning, logging of sensitive data, refresh-token and logout design, and any business-logic rules beyond ownership.

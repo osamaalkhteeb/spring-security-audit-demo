@@ -121,4 +121,34 @@ class SecurityRegressionTests extends ApiTest {
 		assertThat(firstHash).startsWith("$2").isNotEqualTo(DigestUtils.md5DigestAsHex(PASSWORD.getBytes()));
 		assertThat(secondHash).as("same password, different salt").isNotEqualTo(firstHash);
 	}
+
+	/** 3 again: "id" must not be bindable either, or anyone could overwrite an existing account. */
+	@Test
+	void massAssignment_idInRegisterBodyCannotOverwriteAnAccount() throws Exception {
+		Account victim = registerAndLogin();
+		long victimId = users.findByEmail(victim.email()).orElseThrow().getId();
+		mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"id\": %d, \"email\": \"%s\", \"password\": \"%s\"}"
+								.formatted(victimId, uniqueEmail(), PASSWORD)))
+				.andExpect(status().isCreated());
+		assertThat(users.findById(victimId).orElseThrow().getEmail()).isEqualTo(victim.email());
+	}
+
+	/** 4 again: a new hard-coded key would not pass, because tokens must verify with the configured one. */
+	@Test
+	void jwtSecret_tokensAreSignedWithTheConfiguredKey() throws Exception {
+		byte[] configured = java.util.Base64.getDecoder()
+				.decode("dGVzdC1vbmx5LXNlY3JldC1ub3QtdXNlZC1hbnl3aGVyZS0xMjM=");
+		String token = registerAndLogin().bearer().substring("Bearer ".length());
+		org.springframework.security.oauth2.jwt.NimbusJwtDecoder
+				.withSecretKey(new SecretKeySpec(configured, "HmacSHA256")).build().decode(token);
+	}
+
+	/** 4 again: a default secret in application.yml would bring the flaw back. */
+	@Test
+	void jwtSecret_hasNoDefaultInApplicationYml() throws Exception {
+		var yml = new org.springframework.boot.env.YamlPropertySourceLoader()
+				.load("app", new org.springframework.core.io.ClassPathResource("application.yml")).get(0);
+		assertThat(String.valueOf(yml.getProperty("app.jwt.secret"))).isEqualTo("${JWT_SECRET}");
+	}
 }
